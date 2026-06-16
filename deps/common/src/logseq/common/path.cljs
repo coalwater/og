@@ -19,6 +19,7 @@
            (string/starts-with? s "assets://") ;; Electron asset, urlencoded
            (string/starts-with? s "logseq-og://") ;; reserved for future fs protocol
            (string/starts-with? s "memory://") ;; special memory fs
+           (string/starts-with? s "remote://") ;; remote HTTP-backed fs
            (string/starts-with? s "s3://"))))
 
 (defn filename
