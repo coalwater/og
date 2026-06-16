@@ -1,0 +1,14 @@
+.git
+static/js
+node_modules
+tldraw/node_modules
+.shadow-cljs
+.cpcache
+target
+graph
+.env
+*.env
+*.pem
+*.key
+*.p12
+.ssh/

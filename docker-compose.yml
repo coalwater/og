@@ -1,0 +1,56 @@
+services:
+  # nginx: serves the built SPA and proxies /_fs/* to fs-server
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8181:80"
+    networks:
+      - internal
+    depends_on:
+      - fs-server
+    restart: unless-stopped
+
+  # Go file server: exposes graph files over HTTP (internal only)
+  fs-server:
+    build:
+      context: backend
+      dockerfile: Dockerfile
+    environment:
+      GRAPH_ROOT: /graph
+      PORT: "7701"
+    volumes:
+      - ${GRAPH_DIR:-./graph}:/graph
+    networks:
+      - internal
+    restart: unless-stopped
+
+  # Dev loop: hot-recompiling shadow-cljs watch (bind-mounts source)
+  dev:
+    profiles: [dev]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    command: >
+      sh -c "yarn gulp:build && clojure -M:cljs watch app"
+    ports:
+      - "127.0.0.1:3001:3001"   # shadow-cljs dev HTTP (localhost only)
+      - "127.0.0.1:8701:8701"   # nREPL (localhost only)
+    volumes:
+      # WARNING: Full source tree is bind-mounted for hot-reload. Do NOT use
+      # this profile in production — it exposes all local source files to the
+      # container and runs with elevated privileges required by the builder image.
+      - .:/app
+      - cljs-cache:/root/.m2
+      - node-modules:/app/node_modules
+    networks:
+      - internal
+
+networks:
+  internal:
+
+volumes:
+  cljs-cache:
+  node-modules:
