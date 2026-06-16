@@ -21,6 +21,7 @@
             [frontend.handler.command-palette :as command-palette]
             [frontend.handler.events :as events]
             [frontend.handler.file :as file-handler]
+            [frontend.handler.web.nfs :as nfs-handler]
             [frontend.handler.global-config :as global-config-handler]
             [frontend.handler.notification :as notification]
             [frontend.handler.page :as page-handler]
@@ -75,6 +76,18 @@
   []
   (let [total (srs/get-srs-cards-total)]
     (state/set-state! :srs/cards-due-count total)))
+
+(defn- maybe-open-remote-graph!
+  "If ?remote=<name> is in the URL, open that graph from the remote FS backend.
+   Bypasses showDirectoryPicker entirely — runs on every page load."
+  []
+  (when-let [remote-name (some-> js/window.location.search
+                                  (js/URLSearchParams.)
+                                  (.get "remote"))]
+    (let [remote-dir (str "remote://" remote-name)
+          repo (str config/local-db-prefix remote-dir)]
+      (when-not (= repo (state/get-current-repo))
+        (nfs-handler/ls-dir-files-with-path! remote-dir)))))
 
 (defn restore-and-setup!
   [repos]
@@ -230,7 +243,8 @@
                _ (mobile-util/hide-splash) ;; hide splash as early as ui is stable
                _ (restore-and-setup! repos)]
          (when (mobile-util/native-platform?)
-           (state/restore-mobile-theme!)))
+           (state/restore-mobile-theme!))
+         (maybe-open-remote-graph!))
        (p/catch (fn [e]
                   (js/console.error "Error while restoring repos: " e)))
        (p/finally (fn []

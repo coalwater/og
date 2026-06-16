@@ -11,7 +11,7 @@
             [frontend.handler.global-config :as global-config-handler]
             [frontend.handler.repo :as repo-handler]
             [frontend.handler.route :as route-handler]
-            [frontend.idb :as idb]
+
             [frontend.mobile.util :as mobile-util]
             [frontend.search :as search]
             [frontend.state :as state]
@@ -224,7 +224,7 @@
         added-or-modified (set (concat added modified))]
     (-> (p/all (map (fn [path]
                       (when-let [file (get-file-f path new-files)]
-                        (p/let [content (if nfs?
+                        (p/let [content (if (and nfs? (:file/file file))
                                           (.text (:file/file file))
                                           (:file/content file))]
                           (assoc file :file/content content)))) added-or-modified))
@@ -260,17 +260,17 @@
   (when (and repo (config/local-db? repo))
     (let [old-files (db/get-files-full repo)
           repo-dir (config/get-local-dir repo)
-          handle-path (str "handle/" repo-dir)
           electron? (util/electron?)
           mobile-native? (mobile-util/native-platform?)
+          remote? (string/starts-with? repo-dir "remote://")
           nfs? (and (not electron?)
                     (not mobile-native?))]
       (when re-index?
         (state/set-graph-syncing? true))
       (->
-       (p/let [handle (when-not electron? (idb/get-item handle-path))]
-         (when (or handle electron? mobile-native?)
-           (p/let [_ (when nfs? (nfs/verify-permission repo true))
+       (p/do!
+         (when (or electron? mobile-native? remote?)
+           (p/let [_ (when (and nfs? (not remote?)) (nfs/verify-permission repo true))
                    local-files-result (fs/get-files repo-dir)
                    _ (when (config/global-config-enabled?)
                        ;; reload global config into state

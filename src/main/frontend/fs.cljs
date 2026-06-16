@@ -7,6 +7,7 @@
             [frontend.fs.node :as node]
             [frontend.fs.capacitor-fs :as capacitor-fs]
             [frontend.fs.memory-fs :as memory-fs]
+            [frontend.fs.remote-fs :as remote-fs]
             [frontend.mobile.util :as mobile-util]
             [frontend.fs.protocol :as protocol]
             [frontend.util :as util]
@@ -22,6 +23,7 @@
 (defonce memory-backend (memory-fs/->MemoryFs))
 (defonce node-backend (node/->Node))
 (defonce mobile-backend (capacitor-fs/->Capacitorfs))
+(defonce remote-backend (remote-fs/->RemoteFs))
 
 (defn- get-native-backend
   "Native FS backend of current platform"
@@ -44,6 +46,9 @@
     (cond
       (nil? dir) ;; global file op, use native backend
       (get-native-backend)
+
+      (string/starts-with? dir "remote://")
+      remote-backend
 
       (string/starts-with? dir "memory://")
       memory-backend
@@ -174,7 +179,9 @@
 
 (defn open-dir
   [dir]
-  (let [record (get-native-backend)]
+  (let [record (if (and dir (string/starts-with? dir "remote://"))
+                 remote-backend
+                 (get-native-backend))]
     (p/let [result (protocol/open-dir record dir)]
       (when result
         (let [{:keys [path files]} result
@@ -189,9 +196,10 @@
 
    Wrap as {:path string :files []}, using relative path"
   [dir]
-  (let [fs-record (get-native-backend)]
+  (let [fs-record (if (and dir (string/starts-with? dir "remote://"))
+                    remote-backend
+                    (get-native-backend))]
     (p/let [files (protocol/get-files fs-record dir)]
-      (println ::get-files (count files) "files")
       (let [files (mapv (fn [entry]
                           (assoc entry :path (path/relative-path dir (:path entry))))
                         files)]

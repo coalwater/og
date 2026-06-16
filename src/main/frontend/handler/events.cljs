@@ -285,7 +285,8 @@
 
 (defmethod handle :modal/nfs-ask-permission []
   (when-let [repo (get-local-repo)]
-    (state/set-modal! (ask-permission repo))))
+    (when-not (string/starts-with? (config/get-local-dir repo) "remote://")
+      (state/set-modal! (ask-permission repo)))))
 
 (defonce *query-properties (atom {}))
 (rum/defc query-properties-settings-inner < rum/reactive
